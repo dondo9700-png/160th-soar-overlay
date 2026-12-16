@@ -2205,10 +2205,12 @@ namespace SoarOverlay
 
             // 피치(도) : 다이얼 양옆 삼각형의 높이. GyroProbe 와 같은 식입니다.
             double pitchDeg = 0.0;
+            bool pitchOk = false;
             double triDy;
             if (an.MeasurePitch(argb, want.Width, want.Height, out triDy))
             {
                 pitchDeg = -triDy / (want.Height * GyroAnalyzer.TickRatio) * GyroAnalyzer.DegPerTick;
+                pitchOk = true;
             }
 
             double rawRoll;
@@ -2230,11 +2232,12 @@ namespace SoarOverlay
                 emaRoll += GyroAnalyzer.Alpha * (rawRoll - emaRoll);
             }
             State = "ON";
-            Feed(emaRoll, pitchDeg, now, true);
+            Feed(emaRoll, pitchDeg, now, true, pitchOk);
         }
 
         // 이미 재고 있는 기울기 값을 받아 변화율만 계산합니다 (Alt+4 가 켜져 있을 때).
-        internal void Feed(double roll, double pitchDeg, double now, bool valid)
+        //   pitchValid : 이번 프레임에서 피치(삼각형)를 읽었는지. 못 읽었으면 피치 변화율만 건너뜁니다.
+        internal void Feed(double roll, double pitchDeg, double now, bool valid, bool pitchValid)
         {
             if (!valid || double.IsNaN(roll) || double.IsNaN(pitchDeg))
             {
@@ -2248,6 +2251,7 @@ namespace SoarOverlay
                 baseTime = now;
                 hasBase = true;
                 Ready = true;
+                lost = 0;
                 return;
             }
             double dt = now - baseTime;
@@ -2273,14 +2277,18 @@ namespace SoarOverlay
             double newRate = Rate + 0.50 * (rawRate - Rate);
             double rawAcc = (newRate - Rate) / dt;
             double newAcc = Acc + 0.35 * (Clamp(rawAcc, MaxAcc) - Acc);
-            double rawPitch = Clamp((pitchDeg - basePitch) / dt, MaxPitchRate);
-            double newPitch = PitchRate + 0.35 * (rawPitch - PitchRate);
+            double newPitch = PitchRate;
+            if (pitchValid)
+            {
+                double rawPitch = Clamp((pitchDeg - basePitch) / dt, MaxPitchRate);
+                newPitch = PitchRate + 0.35 * (rawPitch - PitchRate);
+                basePitch = pitchDeg;
+            }
 
             Rate = newRate;
             Acc = newAcc;
             PitchRate = newPitch;
             baseRoll = roll;
-            basePitch = pitchDeg;
             baseTime = now;
             Ready = true;
             lost = 0;
@@ -3140,7 +3148,7 @@ namespace SoarOverlay
                     rateT = rt;
                     if (gyroOn && gyroTilt)
                     {
-                        rateM.Feed(gyro.RollDeg, gyro.PitchPx, rt, true);
+                        rateM.Feed(gyro.RollDeg, gyro.PitchPx, rt, true, true);
                     }
                     else
                     {
