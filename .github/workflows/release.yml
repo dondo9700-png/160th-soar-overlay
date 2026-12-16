@@ -1,0 +1,111 @@
+name: build-and-release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스 태그 (예: v1.1.0). 비우면 빌드만 합니다."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v4
+
+      - name: csc.exe 확인
+        shell: pwsh
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
+          if (-not (Test-Path $csc)) { throw 'csc.exe 를 찾지 못했습니다.' }
+          "CSC=$csc" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "csc: $csc"
+
+      - name: 태그와 프로그램 버전이 맞는지 확인
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.tag != ''
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF -like 'refs/tags/*') { $env:GITHUB_REF.Substring(10) } else { "${{ github.event.inputs.tag }}" }
+          $src = Get-Content 'soar-overlay\160th_SOAR_Overlay.cs' -Raw
+          $m = [regex]::Match($src, 'AssemblyVersion\("([0-9]+)\.([0-9]+)\.([0-9]+)')
+          if (-not $m.Success) { throw 'AssemblyVersion 를 읽지 못했습니다.' }
+          $ver = $m.Groups[1].Value + '.' + $m.Groups[2].Value + '.' + $m.Groups[3].Value
+          $tagv = $tag.Trim().TrimStart('v')
+          if ($tagv -ne $ver) { throw "태그($tag) 와 프로그램 버전($ver) 이 다릅니다. AssemblyVersion 을 $tag 에 맞추세요." }
+          "태그 $tag · 프로그램 버전 $ver"
+
+      - name: 오버레이 · 설치 프로그램 빌드
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $common = @('/nologo', '/codepage:65001', '/target:winexe', '/platform:anycpu', '/optimize+', '/warn:4',
+                      '/reference:System.dll', '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll')
+
+          & $env:CSC @common '/win32icon:soar-overlay\installer\app.ico' '/out:dist\160th_SOAR_Overlay.exe' 'soar-overlay\160th_SOAR_Overlay.cs'
+          if ($LASTEXITCODE -ne 0) { throw "오버레이 빌드 실패 ($LASTEXITCODE)" }
+
+          & $env:CSC @common '/win32icon:soar-overlay\installer\app.ico' '/resource:dist\160th_SOAR_Overlay.exe,payload.exe' '/out:dist\160th_SOAR_Overlay_Setup.exe' 'soar-overlay\installer\Setup.cs'
+          if ($LASTEXITCODE -ne 0) { throw "설치 프로그램 빌드 실패 ($LASTEXITCODE)" }
+
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - name: WARDOGS 최적화 툴 빌드
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File wardogs-optimizer\build.ps1
+          if ($LASTEXITCODE -ne 0) { throw "최적화 툴 빌드 실패 ($LASTEXITCODE)" }
+          Copy-Item 'wardogs-optimizer\dist\VFORGE_WARDOGS_Optimizer_Setup.exe' 'dist\' -Force
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - name: 빌드 결과 남기기
+        uses: actions/upload-artifact@v4
+        with:
+          name: 160th_SOAR_build
+          path: |
+            dist/160th_SOAR_Overlay_Setup.exe
+            dist/VFORGE_WARDOGS_Optimizer_Setup.exe
+          if-no-files-found: error
+
+      - name: 릴리스에 올리기 (태그 push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/160th_SOAR_Overlay_Setup.exe
+            dist/VFORGE_WARDOGS_Optimizer_Setup.exe
+          body: |
+            160th_SOAR 오버레이 · WARDOGS 최적화 툴 빌드입니다.
+
+            - 160th_SOAR_Overlay_Setup.exe : 오버레이(헬기 HUD · 박격포/자주포 계산 창)
+            - VFORGE_WARDOGS_Optimizer_Setup.exe : 워독스 최적화 툴
+
+            설치한 오버레이는 시작할 때 이 릴리스를 확인해서 새 버전이 있으면 알려 줍니다.
+          fail_on_unmatched_files: true
+
+      - name: 릴리스에 올리기 (수동 실행 · 태그 입력)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag }}
+          name: ${{ github.event.inputs.tag }}
+          files: |
+            dist/160th_SOAR_Overlay_Setup.exe
+            dist/VFORGE_WARDOGS_Optimizer_Setup.exe
+          body: |
+            160th_SOAR 오버레이 · WARDOGS 최적화 툴 빌드입니다.
+
+            - 160th_SOAR_Overlay_Setup.exe : 오버레이(헬기 HUD · 박격포/자주포 계산 창)
+            - VFORGE_WARDOGS_Optimizer_Setup.exe : 워독스 최적화 툴
+
+            설치한 오버레이는 시작할 때 이 릴리스를 확인해서 새 버전이 있으면 알려 줍니다.
+          fail_on_unmatched_files: true
