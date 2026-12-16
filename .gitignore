@@ -6,5 +6,8 @@ dist/
 *.user
 *.suo
 
+# 실행 파일 (Releases 로만 배포합니다)
+*.exe
+
 # 개인 설정
 settings.ini
