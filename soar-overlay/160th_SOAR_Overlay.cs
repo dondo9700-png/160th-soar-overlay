@@ -1,5 +1,11 @@
 ﻿// =====================================================================
-//  [160th_SOAR] 통합 인게임 오버레이  v1.2.0 (내부 빌드 2.9 기반)
+//  [160th_SOAR] 통합 인게임 오버레이  v1.3.0 (내부 빌드 2.9 기반)
+//
+//  v1.3.0 (2026-12-16)
+//   · 모든 기체 프로필(리틀버드 로켓 · 하복)의 좌/우/위 조준선과 중심 링이
+//     기체 기울기(roll)를 따라 제자리에서 회전합니다. (피치는 중심을 옮기지 않음)
+//   · 로켓 · 기총 탄착 표시도 조준선 중심(ax, ay)을 축으로 roll 만큼 회전한 자리에 그립니다.
+//     (RKT · MG · 30mm 라벨 글자는 읽기 쉽게 수평 유지 · roll = 0 이면 정자세)
 //
 //  v1.2.0 (2026-12-16)
 //   · 리틀버드 미니건 X자 조준선도 기체 기울기(roll)를 따라 제자리에서 회전합니다.
@@ -93,8 +99,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("160th_SOAR Overlay")]
 [assembly: AssemblyDescription("헬기 HUD · 박격포/자주포 계산 오버레이")]
 [assembly: AssemblyCompany("160th_SOAR")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace SoarOverlay
 {
@@ -3988,6 +3994,8 @@ namespace SoarOverlay
             DotArc(ax, ay, R, 190.0f, 70.0f, c, lw, 7.0f, 2.6f);    // 좌상
             DotArc(ax, ay, R, 280.0f, 70.0f, c, lw, 7.0f, 2.6f);    // 우상
 
+            float xcx = ax + (float)cfg.PipDx * s;
+            float xcy = ay - (float)cfg.PipDy * s;
             if (cfg.Profile == 0)
             {
                 // v2.8 리틀버드 미니건 : 중앙 X 조준선
@@ -3995,14 +4003,16 @@ namespace SoarOverlay
                 // v2.9 : X 의 중심 = 실제 탄착군 위치 (Alt+9 기총 탄착점 → Ctrl+Alt+방향키로 이동)
                 // v1.2.0 : X 중심을 축으로 기체 기울기(roll)만큼 제자리 회전
                 //          (피치는 X 무게중심을 옮기지 않도록 0 으로 둡니다 · roll = 0 이면 정자세)
-                float xcx = ax + (float)cfg.PipDx * s;
-                float xcy = ay - (float)cfg.PipDy * s;
                 GraphicsState xst = BeginWorld(xcx, xcy, roll, 0.0f);
                 DrawX(xcx, xcy, 5.0f * s, 46.0f * s, s, c, lw);
                 G.Restore(xst);
             }
             else
             {
+                // v1.3.0 : 조준선 중심(ax, ay)을 축으로 기체 기울기(roll)만큼 회전
+                //          (피치는 조준선 중심을 옮기지 않도록 0 유지 · roll = 0 이면 정자세)
+                GraphicsState gst = BeginWorld(ax, ay, roll, 0.0f);
+
                 // 좌 / 우 / 위 조준선
                 Ln(ax - reach, ay, ax - ri, ay, c, lw);
                 Ln(ax + ri, ay, ax + reach, ay, c, lw);
@@ -4010,17 +4020,26 @@ namespace SoarOverlay
 
                 // 중심 링 + 중심점 (로켓은 조준기 정중앙)
                 Arc(ax, ay, ri, 0.0f, 360.0f, c, lw);
+                G.Restore(gst);
             }
             Disc(ax, ay, 2.0f * s, c);
 
             // --- 탄착 표시 (기체 프로필마다 위치 · 표시 여부가 다릅니다) ---
             Color hot = A(c, 0.95);
 
+            // v1.3.0 : 기체 동체 기준 탄착 오프셋을 조준선 중심(ax, ay)으로 roll 만큼 회전
+            //          BeginWorld(ax, ay, roll, 0) 과 같은 방향 : (dx, dy) → (dx·cos + dy·sin, dy·cos − dx·sin)
+            double rad = roll * Math.PI / 180.0;
+            float rcs = (float)Math.Cos(rad);
+            float rsn = (float)Math.Sin(rad);
+
             // 로켓 탄착 : 작은 원(25 MOA) + 점
             if (cfg.ShowRkt)
             {
-                float rx = ax + (float)cfg.RktDx * s;
-                float ry = ay + (float)cfg.RktDy * s;
+                float rdx = (float)cfg.RktDx * s;
+                float rdy = (float)cfg.RktDy * s;
+                float rx = ax + rdx * rcs + rdy * rsn;
+                float ry = ay + rdy * rcs - rdx * rsn;
                 Arc(rx, ry, moaR, 0.0f, 360.0f, c, tw);
                 Disc(rx, ry, 1.2f * s, c);
                 Ln(rx - moaR * 0.75f - 2.0f * s, ry + moaR * 0.75f + 2.0f * s, rx - 22.0f * s, ry + 22.0f * s, A(c, 0.40), tw);
@@ -4034,8 +4053,21 @@ namespace SoarOverlay
             // 기총 탄착 : 원 크기 = 25 MOA 탄퍼짐
             if (cfg.ShowPip)
             {
-                float px = ax + (float)cfg.PipDx * s;
-                float py = ay - (float)cfg.PipDy * s;
+                float px;
+                float py;
+                if (cfg.Profile == 0)
+                {
+                    // 리틀버드 미니건 : X 중심(xcx, xcy)과 25 MOA 원을 일치 유지
+                    px = xcx;
+                    py = xcy;
+                }
+                else
+                {
+                    float pdx = (float)cfg.PipDx * s;
+                    float pdy = -(float)cfg.PipDy * s;
+                    px = ax + pdx * rcs + pdy * rsn;
+                    py = ay + pdy * rcs - pdx * rsn;
+                }
                 Arc(px, py, moaR, 0.0f, 360.0f, c, tw);
                 if (cfg.Profile != 0)       // 리틀버드 미니건은 X 자체가 탄착 표시
                 {
