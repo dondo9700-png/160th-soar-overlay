@@ -141,6 +141,7 @@ soar-overlay/
   installer/app.ico         아이콘
   Build_160th_SOAR_EXE.bat  윈도우에서 바로 빌드하는 배치 파일
   preview/                  HUD 모드별 미리보기 PNG (--shot 로 만든 것)
+  legacy/                   예전 파워셸 헬기 HUD (지금은 위 프로그램으로 대체된 참고용)
 
 wardogs-optimizer/
   Optimizer.cs              최적화 툴 본체 (GUI, 레지스트리 백업/복구, 전원·USB·메모리 처리)
