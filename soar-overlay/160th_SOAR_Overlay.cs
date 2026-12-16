@@ -2868,7 +2868,7 @@ namespace SoarOverlay
             rateDrawV = 0.0;
             rateDrawA = 0.0;
             rateDrawP = 0.0;
-            ShowToast(cfg.Rate ? "기울기 변화율 표시 켜짐 (0.1초 간격)" : "기울기 변화율 표시 꺼짐", 2200);
+            ShowToast(cfg.Rate ? "기울기 변화율 켜짐 (화면 오른쪽 위 · 0.1초 간격)" : "기울기 변화율 꺼짐", 2400);
             Render();
         }
 
