@@ -20,15 +20,15 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("160th_SOAR 오버레이 설치")]
 [assembly: AssemblyProduct("160th_SOAR Overlay")]
 [assembly: AssemblyCompany("160th_SOAR")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace SoarSetup
 {
     internal static class Program
     {
         private const string AppName = "160th_SOAR 오버레이";
-        private const string Version = "1.1.0";
+        private const string Version = "1.2.0";
         private const string ExeName = "160th_SOAR_Overlay.exe";
         private const string ProcName = "160th_SOAR_Overlay";
         private const string UninstName = "Uninstall.exe";

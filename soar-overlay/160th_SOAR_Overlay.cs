@@ -1,5 +1,9 @@
 ﻿// =====================================================================
-//  [160th_SOAR] 통합 인게임 오버레이  v1.1.0 (내부 빌드 2.9 기반)
+//  [160th_SOAR] 통합 인게임 오버레이  v1.2.0 (내부 빌드 2.9 기반)
+//
+//  v1.2.0 (2026-12-16)
+//   · 리틀버드 미니건 X자 조준선도 기체 기울기(roll)를 따라 제자리에서 회전합니다.
+//     (X 의 중심 = 기총 탄착점. Alt+4 기울기 연동이 꺼져 있거나 미인식이면 roll = 0 이라 정자세 유지)
 //
 //  v1.1.0 (2026-12-16)
 //   · GitHub Releases 자동 업데이트 : 시작할 때 한 번 · 트레이 메뉴 [업데이트 확인] 에서
@@ -89,8 +93,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("160th_SOAR Overlay")]
 [assembly: AssemblyDescription("헬기 HUD · 박격포/자주포 계산 오버레이")]
 [assembly: AssemblyCompany("160th_SOAR")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace SoarOverlay
 {
@@ -3989,7 +3993,13 @@ namespace SoarOverlay
                 // v2.8 리틀버드 미니건 : 중앙 X 조준선
                 //   오른쪽 위 팔 = 빨간색 (원거리 탄착 방향) · 왼쪽 아래 팔 = 굵게
                 // v2.9 : X 의 중심 = 실제 탄착군 위치 (Alt+9 기총 탄착점 → Ctrl+Alt+방향키로 이동)
-                DrawX(ax + (float)cfg.PipDx * s, ay - (float)cfg.PipDy * s, 5.0f * s, 46.0f * s, s, c, lw);
+                // v1.2.0 : X 중심을 축으로 기체 기울기(roll)만큼 제자리 회전
+                //          (피치는 X 무게중심을 옮기지 않도록 0 으로 둡니다 · roll = 0 이면 정자세)
+                float xcx = ax + (float)cfg.PipDx * s;
+                float xcy = ay - (float)cfg.PipDy * s;
+                GraphicsState xst = BeginWorld(xcx, xcy, roll, 0.0f);
+                DrawX(xcx, xcy, 5.0f * s, 46.0f * s, s, c, lw);
+                G.Restore(xst);
             }
             else
             {
