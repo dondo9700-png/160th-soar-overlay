@@ -1,12 +1,12 @@
 @echo off
 setlocal
-title 160th_SOAR Overlay - Build
+title TOPGUN Overlay - Build
 cd /d "%~dp0"
 
 echo ============================================================
-echo    [160th_SOAR] 통합 인게임 오버레이 v2.0 - 빌드
-echo      1) 160th_SOAR_Overlay.exe        (프로그램 본체)
-echo      2) 160th_SOAR_Overlay_Setup.exe  (설치 파일 - 배포용)
+echo    [TOPG] TOPGUN 통합 인게임 오버레이 v1.4.0 - 빌드
+echo      1) TOPGUN_Overlay.exe        (프로그램 본체)
+echo      2) TOPGUN_Overlay_Setup.exe  (설치 파일 - 배포용)
 echo ============================================================
 echo.
 
@@ -22,23 +22,23 @@ if exist "%~dp0installer\app.ico" set "ICON=/win32icon:"%~dp0installer\app.ico""
 echo [1/3] 컴파일러 확인
 echo       %CSC%
 echo.
-echo [2/3] 160th_SOAR_Overlay.exe 빌드 중...
+echo [2/3] TOPGUN_Overlay.exe 빌드 중...
 
-"%CSC%" /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warn:4 %ICON% /out:"%~dp0160th_SOAR_Overlay.exe" /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "%~dp0160th_SOAR_Overlay.cs"
+"%CSC%" /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warn:4 %ICON% /out:"%~dp0TOPGUN_Overlay.exe" /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "%~dp0160th_SOAR_Overlay.cs"
 if errorlevel 1 goto BUILD_FAIL
 
 echo.
-echo [3/3] 160th_SOAR_Overlay_Setup.exe (설치 파일) 빌드 중...
+echo [3/3] TOPGUN_Overlay_Setup.exe (설치 파일) 빌드 중...
 if not exist "%~dp0installer\Setup.cs" goto NO_SETUP
 
-"%CSC%" /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warn:4 %ICON% /out:"%~dp0160th_SOAR_Overlay_Setup.exe" /resource:"%~dp0160th_SOAR_Overlay.exe",payload.exe /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "%~dp0installer\Setup.cs"
+"%CSC%" /nologo /codepage:65001 /target:winexe /platform:anycpu /optimize+ /warn:4 %ICON% /out:"%~dp0TOPGUN_Overlay_Setup.exe" /resource:"%~dp0TOPGUN_Overlay.exe",payload.exe /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "%~dp0installer\Setup.cs"
 if errorlevel 1 goto BUILD_FAIL
 
 echo.
 echo  빌드 완료
-echo    %~dp0160th_SOAR_Overlay_Setup.exe
+echo    %~dp0TOPGUN_Overlay_Setup.exe
 echo.
-echo  * 클랜원에게는 160th_SOAR_Overlay_Setup.exe 하나만 보내면 됩니다.
+echo  * 클랜원에게는 TOPGUN_Overlay_Setup.exe 하나만 보내면 됩니다.
 echo    (받은 사람은 실행해서 [설치] 만 누르면 됩니다)
 echo.
 goto DONE
